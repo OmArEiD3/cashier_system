@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>إدارة واستعراض الفواتير</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css">
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+body { background: #08080c; color: #fff; padding: 30px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; overflow-y: auto; }
+.dashboard { width: 100%; max-width: 1200px; background: #0f0f16; border-radius: 28px; padding: 40px; border: 1px solid rgba(255,255,255,0.02); box-shadow: 0 40px 80px rgba(0,0,0,0.5); }
+.header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 35px; }
+h1 { font-size: 26px; font-weight: 900; background: linear-gradient(135deg, #fff, #858599); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+nav { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 1200px; margin: 0 auto 20px auto; padding: 15px 20px; background: #11111a; border-radius: 16px; border: 1px solid rgba(255,255,255,0.02); }
+nav .brand { font-weight: 900; color: #7c3aed; font-size: 16px; }
+nav .links { display: flex; gap: 20px; }
+nav .links a { color: #aaa; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 14px; transition: 0.2s; }
+nav .links a:hover { color: #fff; }
+nav .links a.active { color: #fff; background: rgba(124,58,237,0.1); border-radius: 8px; border: 1px solid rgba(124,58,237,0.2); }
+.filter-zone { display: flex; gap: 15px; align-items: center; background: rgba(255,255,255,0.01); padding: 12px 20px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.03); }
+.filter-zone label { font-size: 13px; color: #666; font-weight: 600; }
+.filter-zone input[type="text"] { background: #151522; border: 1px solid rgba(255,255,255,0.04); padding: 10px 16px; border-radius: 12px; color: #fff; outline: none; font-size: 13px; width: 150px; text-align: center; cursor: pointer; transition: 0.3s; }
+.filter-zone input[type="text"]:focus { border-color: #7c3aed; }
+.btn-go { background: #7c3aed; color: #fff; border: none; padding: 10px 24px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+.btn-go:hover { background: #5b21b6; }
+.btn-clear { color: #ff4a4a; text-decoration: none; font-size: 13px; font-weight: 600; padding: 5px 10px; margin-right: 5px; }
+.table-wrapper { background: #141420; border-radius: 20px; overflow: hidden; border: 1px solid rgba(255,255,255,0.01); margin-top: 10px; }
+table { width: 100%; border-collapse: collapse; text-align: right; }
+th { background: #1a1a29; color: #a78bfa; padding: 16px 20px; font-size: 14px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.05); }
+td { padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.02); font-size: 14px; color: rgba(255,255,255,0.7); vertical-align: middle; }
+tr:hover { background: rgba(255,255,255,0.01); }
+tr.returned-row { opacity: 0.45; background: rgba(231,76,60,0.02); }
+.invoice-id { font-weight: 700; color: #00f2fe; background: rgba(0,242,254,0.08); border: 1px solid rgba(0,242,254,0.15); padding: 3px 10px; border-radius: 8px; display: inline-block; font-size: 13px; }
+.total-amount { color: #10b981; font-weight: 700; }
+.items-list span { background: rgba(255,255,255,0.03); padding: 2px 8px; border-radius: 6px; font-size: 12px; margin-left: 5px; display: inline-block; }
+.badge-status { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+.badge-status.active { background: rgba(16,185,129,0.1); color: #10b981; border: 1px solid rgba(16,185,129,0.2); }
+.badge-status.returned { background: rgba(231,76,60,0.1); color: #e74c3c; border: 1px solid rgba(231,76,60,0.2); }
+.badge-payment { padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; display: inline-block; }
+.badge-cash     { background: rgba(16,185,129,0.1); color: #10b981; border: 1px solid rgba(16,185,129,0.2); }
+.badge-visa     { background: rgba(59,130,246,0.1); color: #3b82f6; border: 1px solid rgba(59,130,246,0.2); }
+.badge-instapay { background: rgba(168,85,247,0.1); color: #a855f7; border: 1px solid rgba(168,85,247,0.2); }
+.actions-cell { display: flex; gap: 8px; justify-content: center; }
+.btn-print { background: rgba(139,92,246,0.08); color: #a78bfa; border: 1px solid rgba(139,92,246,0.2); padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+.btn-print:hover { background: #7c3aed; color: #fff; }
+.btn-return { background: rgba(231,76,60,0.08); color: #e74c3c; border: 1px solid rgba(231,76,60,0.2); padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+.btn-return:hover { background: #e74c3c; color: #fff; }
+.empty-box { text-align: center; padding: 50px; color: rgba(255,255,255,0.2); font-size: 14px; }
+#printArea { display: none; }
+@media print {
+    @page { size: 80mm auto; margin: 5mm; }
+    body > * { display: none !important; }
+    #printArea {
+        display: block !important;
+        width: 100%;
+        background: white !important;
+        color: black !important;
+        font-family: 'Cairo', sans-serif;
+        direction: rtl;
+    }
+}
+</style>
+</head>
+<body>
+
+<nav>
+    <div class="brand">📊 نظام إدارة المبيعات</div>
+    <div class="links">
+        <a href="/">⚡ شاشة الكاشير</a>
+        <a href="/products">📦 المنتجات</a>
+        <a href="/invoices" class="active">🧾 الفواتير</a>
+        <a href="/reports">📈 التقارير</a>
+        <a href="/low-stock">⚠️ تنبيه المخزون</a>
+<a href="/fix-costs">💰 تصحيح التكاليف</a>
+        <a href="/low-stock">⚠️ تنبيه المخزون</a>
+    </div>
+</nav>
+
+<div class="dashboard">
+    <div class="header-row">
+        <h1>سجل الفواتير الصادرة</h1>
+        <div class="filter-zone">
+            <form method="GET" action="/invoices" style="display:flex; gap:12px; align-items:center;">
+                <label>من</label>
+                <input type="text" id="start_date" name="start_date" value="{{ start_date if start_date else '' }}" placeholder="تاريخ البدء" readonly>
+                <label>إلى</label>
+                <input type="text" id="end_date" name="end_date" value="{{ end_date if end_date else '' }}" placeholder="تاريخ الانتهاء" readonly>
+                <button type="submit" class="btn-go">تصفية</button>
+                {% if start_date or end_date %}
+                    <a href="/invoices" class="btn-clear">✕ إلغاء</a>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+
+    <div class="table-wrapper">
+        {% if invoices %}
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:100px;">رقم الفاتورة</th>
+                    <th style="width:150px;">التاريخ والوقت</th>
+                    <th>المنتجات المباعة</th>
+                    <th style="width:100px;">الخصم</th>
+                    <th style="width:120px; text-align:center;">طريقة الدفع</th>
+                    <th style="width:130px;">الإجمالي الكلي</th>
+                    <th style="width:100px; text-align:center;">الحالة</th>
+                    <th style="width:180px; text-align:center;">إجراءات التحكم</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inv in invoices %}
+                <tr class="{{ 'returned-row' if inv.is_returned else '' }}">
+                    <td><span class="invoice-id">#{{ inv.id }}</span></td>
+                    <td style="font-size:13px; color:rgba(255,255,255,0.4);">{{ inv.date.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td class="items-list" id="items-{{ inv.id }}">
+                        {% for item in inv.items %}
+                        <span data-name="{{ item.product_name }}" data-qty="{{ item.quantity }}" data-price="{{ item.price }}">
+                            {{ item.product_name }} (x{{ item.quantity }})
+                        </span>
+                        {% endfor %}
+                    </td>
+                    <td><span style="color:#ff9f43;">{{ "%.1f"|format((inv.discount / inv.subtotal * 100) if inv.subtotal and inv.subtotal > 0 else 0) }}%</span></td>
+                    <td style="text-align:center;">
+                        {% if inv.payment_method == 'visa' %}
+                            <span class="badge-payment badge-visa">💳 فيزا</span>
+                        {% elif inv.payment_method == 'instapay' %}
+                            <span class="badge-payment badge-instapay">📱 انستا باي</span>
+                        {% else %}
+                            <span class="badge-payment badge-cash">💵 كاش</span>
+                        {% endif %}
+                    </td>
+                    <td><span class="total-amount" id="total-{{ inv.id }}">{{ "%.2f"|format(inv.total) }} ج.م</span></td>
+                    <td style="text-align:center;">
+                        {% if inv.is_returned %}
+                            <span class="badge-status returned">مرتجع 🛑</span>
+                        {% else %}
+                            <span class="badge-status active">نشطة ✓</span>
+                        {% endif %}
+                    </td>
+                    <td class="actions-cell">
+                        <button class="btn-print" onclick="printInvoice({{ inv.id }}, '{{ inv.date.strftime('%Y-%m-%d %H:%M') }}', '{{ inv.payment_method or 'cash' }}')">طباعة 🖨️</button>
+                        {% if not inv.is_returned %}
+                        <button class="btn-return" onclick="if(confirm('⚠️ هل أنت متأكد من إرجاع هذه الفاتورة؟')) window.location.href='/invoices/return/{{ inv.id }}';">إرجاع 🔄</button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-box">لا توجد فواتير مسجلة.</div>
+        {% endif %}
+    </div>
+</div>
+
+<div id="printArea"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+    flatpickr("#start_date", { dateFormat: "Y-m-d", theme: "dark" });
+    flatpickr("#end_date",   { dateFormat: "Y-m-d", theme: "dark" });
+
+    function printInvoice(id, dateStr, paymentMethod) {
+        let printArea = document.getElementById("printArea");
+        let totalText = document.getElementById("total-" + id).textContent;
+        let itemsSpan = document.querySelectorAll("#items-" + id + " span");
+        let methodLabel = paymentMethod === 'visa' ? 'فيزا' :
+                          paymentMethod === 'instapay' ? 'انستا باي' : 'كاش';
+        let barcodeVal = "INV" + id;
+
+        let subtotal = 0;
+        let itemsHtml = "";
+        itemsSpan.forEach(span => {
+            let name  = span.getAttribute("data-name");
+            let qty   = parseInt(span.getAttribute("data-qty"));
+            let price = parseFloat(span.getAttribute("data-price"));
+            let sub   = (price * qty).toFixed(2);
+            subtotal += price * qty;
+            itemsHtml += `<tr>
+                <td style="padding:4px 2px;">${name}</td>
+                <td style="text-align:center; padding:4px 2px;">${qty}</td>
+                <td style="text-align:left; padding:4px 2px;">${sub}</td>
+            </tr>`;
+        });
+
+        printArea.innerHTML = `
+            <div style="text-align:center; border-bottom:1px dashed #000; padding-bottom:8px; margin-bottom:8px;">
+                <div style="font-size:20px; font-weight:900;">👕 محل الملابس</div>
+                <div style="font-size:11px; color:#555; margin-top:4px;">فاتورة مبيعات</div>
+            </div>
+            <div style="font-size:11px; margin-bottom:8px; line-height:1.8; text-align:right;">
+                <div><b>رقم الفاتورة:</b> #${id}</div>
+                <div><b>التاريخ:</b> ${dateStr}</div>
+                <div><b>طريقة الدفع:</b> ${methodLabel}</div>
+            </div>
+            <table style="width:100%; font-size:12px; border-collapse:collapse; text-align:right;">
+                <thead>
+                    <tr style="border-bottom:1px solid #000;">
+                        <th style="padding:4px 2px;">المنتج</th>
+                        <th style="text-align:center; padding:4px 2px;">الكمية</th>
+                        <th style="text-align:left; padding:4px 2px;">السعر</th>
+                    </tr>
+                </thead>
+                <tbody>${itemsHtml}</tbody>
+            </table>
+            <div style="border-top:1px dashed #000; margin-top:8px; padding-top:8px; font-size:14px; font-weight:900; display:flex; justify-content:space-between;">
+                <span>الإجمالي الكلي:</span><span>${totalText}</span>
+            </div>
+            <div style="text-align:center; margin-top:12px; border-top:1px dashed #000; padding-top:10px;">
+                <svg id="invoiceBarcode"></svg>
+                <div style="font-size:9px; color:#777; margin-top:4px;">${barcodeVal}</div>
+            </div>
+            <div style="text-align:center; margin-top:10px; font-size:11px; color:#777;">
+                شكراً لتعاملكم معنا 🙏
+            </div>
+        `;
+
+        JsBarcode("#invoiceBarcode", barcodeVal, {
+            format: "CODE128", width: 1.5, height: 40,
+            displayValue: false, background: "#ffffff", lineColor: "#000000"
+        });
+        window.print();
+    }
+</script>
+</body>
+</html>

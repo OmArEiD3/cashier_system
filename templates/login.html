@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>تسجيل الدخول</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: #13131f;
+            color: #fff;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .login-box {
+            background: #1c1c2e;
+            border: 1px solid #ffffff10;
+            border-radius: 24px;
+            padding: 50px 40px;
+            width: 380px;
+            text-align: center;
+            box-shadow: 0 20px 60px #00000060;
+        }
+        .logo { font-size: 50px; margin-bottom: 15px; }
+        h2 {
+            font-size: 22px;
+            font-weight: 900;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #a78bfa, #7c3aed);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .subtitle { font-size: 13px; color: #ffffff40; margin-bottom: 35px; }
+        .input-group { margin-bottom: 20px; }
+        .input-group input {
+            width: 100%;
+            padding: 14px 18px;
+            background: #13131f;
+            border: 1px solid #ffffff10;
+            border-radius: 14px;
+            color: white;
+            font-size: 18px;
+            font-family: 'Cairo', sans-serif;
+            text-align: center;
+            letter-spacing: 6px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .input-group input:focus { border-color: #7c3aed; }
+        .input-group input::placeholder { color: #ffffff20; letter-spacing: 2px; font-size: 14px; }
+        .btn-login {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #7c3aed, #5b21b6);
+            color: white;
+            border: none;
+            border-radius: 14px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+            box-shadow: 0 5px 20px #7c3aed40;
+        }
+        .btn-login:hover { opacity: 0.9; }
+        .error {
+            background: #e74c3c20;
+            border: 1px solid #e74c3c40;
+            color: #e74c3c;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+<div class="login-box">
+    <div class="logo">👕</div>
+    <h2>محل الملابس</h2>
+    <p class="subtitle">سيستم الكاشير — أدخل كلمة السر للمتابعة</p>
+    {% if error %}
+    <div class="error">{{ error }}</div>
+    {% endif %}
+    <form method="POST">
+        <div class="input-group">
+            <input type="password" name="password" placeholder="أدخل كلمة المرور السرية" required style="text-align: center; direction: ltr; padding: 12px; background: #151522; border: 1px solid rgba(255,255,255,0.1); color: #fff; border-radius: 12px; width: 100%; outline: none;">
+        </div>
+        <button type="submit" class="btn-login">دخول</button>
+    </form>
+</div>
+</body>
+</html>
