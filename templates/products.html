@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <title>إدارة المنتجات | محل الملابس</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Cairo', sans-serif; background: #13131f; color: #fff; height: 100vh; overflow: hidden; }
+        nav { background: #1c1c2e; padding: 0 30px; height: 60px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ffffff10; box-shadow: 0 2px 20px #0005; }
+        nav .logo { font-size: 20px; font-weight: 900; background: linear-gradient(135deg, #a78bfa, #7c3aed); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        nav .links a { color: #ffffff60; text-decoration: none; margin-left: 25px; font-size: 14px; font-weight: 600; transition: color 0.2s; }
+        nav .links a:hover { color: #a78bfa; }
+        nav .links a.logout { color: #e74c3c80; }
+        nav .links a.logout:hover { color: #e74c3c; }
+        .container { display: grid; grid-template-columns: 1fr 380px; height: calc(100vh - 60px); }
+        .table-panel { padding: 25px; overflow-y: auto; background: #13131f; }
+        .form-panel { background: #1c1c2e; border-right: 1px solid #ffffff08; padding: 25px; display: flex; flex-direction: column; overflow-y: auto; }
+        .panel-title { font-size: 16px; font-weight: 700; color: #a78bfa; margin-bottom: 20px; border-bottom: 1px solid #ffffff10; padding-bottom: 10px; }
+
+        /* استايل أزرار تبديل وضع الإدخال */
+        .mode-switcher { display: flex; gap: 10px; margin-bottom: 20px; }
+        .btn-mode { flex: 1; padding: 10px; border: 1px solid #ffffff10; border-radius: 8px; color: #ffffff60; background: #13131f; font-family: 'Cairo', sans-serif; font-size: 13px; font-weight: bold; cursor: pointer; transition: all 0.2s; }
+        .btn-mode.active { background: linear-gradient(135deg, #7c3aed, #5b21b6); color: white; border-color: transparent; box-shadow: 0 4px 12px #7c3aed30; }
+        .btn-mode:hover:not(.active) { color: #a78bfa; border-color: #7c3aed50; }
+
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 13px; color: #ffffff60; margin-bottom: 5px; }
+        .form-group input { width: 100%; padding: 12px; background: #13131f; border: 1px solid #ffffff10; border-radius: 10px; color: white; font-family: 'Cairo', sans-serif; outline: none; }
+        .form-group input:focus { border-color: #7c3aed; }
+        .form-group input[readonly] { background: #25253840; color: #ffffff50; border-color: #ffffff05; cursor: not-allowed; }
+        .form-group select[disabled] { background: #25253840; color: #ffffff50; border-color: #ffffff05; cursor: not-allowed; }
+
+        .btn-submit { width: 100%; padding: 13px; background: linear-gradient(135deg, #7c3aed, #5b21b6); color: white; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: 'Cairo', sans-serif; box-shadow: 0 5px 15px #7c3aed30; margin-top: 10px; }
+        .btn-submit:hover { opacity: 0.9; }
+        .table-responsive { width: 100%; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; background: #1c1c2e; border-radius: 14px; overflow: hidden; }
+        th { background: #252538; color: #a78bfa; padding: 15px; text-align: right; font-size: 14px; }
+        td { padding: 15px; border-bottom: 1px solid #ffffff05; font-size: 14px; color: #ffffffb3; }
+        tr:hover { background: #25253850; }
+
+        .btn-actions { display: flex; gap: 8px; }
+        .btn-delete { color: #e74c3c; text-decoration: none; font-weight: bold; background: #e74c3c15; padding: 5px 10px; border-radius: 6px; transition: 0.2s; }
+        .btn-delete:hover { background: #e74c3c; color: white; }
+        .btn-edit { color: #3498db; text-decoration: none; font-weight: bold; background: #3498db15; padding: 5px 10px; border-radius: 6px; transition: 0.2s; cursor: pointer; }
+        .btn-edit:hover { background: #3498db; color: white; }
+
+        .stock-alert { color: #e74c3c; font-weight: bold; }
+        .field-warning { display: block; font-size: 11px; color: #f1c40f; margin-top: 4px; opacity: 0.85; }
+
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover,
+        input:-webkit-autofill:focus,
+        input:-webkit-autofill:active {
+            -webkit-text-fill-color: #ffffff !important;
+            -webkit-box-shadow: 0 0 0px 1000px #13131f inset !important;
+            box-shadow: 0 0 0px 1000px #13131f inset !important;
+            transition: background-color 5000s ease-in-out 0s;
+        }
+
+        @media (max-width: 768px) {
+            body { overflow-y: auto !important; height: auto !important; }
+            nav { flex-direction: column !important; height: auto !important; padding: 15px !important; gap: 15px !important; }
+            nav .links { display: flex !important; flex-wrap: wrap !important; justify-content: center !important; gap: 10px !important; }
+            nav .links a { margin-left: 10px !important; margin-right: 10px !important; font-size: 13px !important; }
+            .container { display: flex !important; flex-direction: column-reverse !important; height: auto !important; }
+            .form-panel { width: 100% !important; border-right: none !important; border-bottom: 2px solid #ffffff10 !important; padding: 20px !important; }
+            .table-panel { width: 100% !important; padding: 20px !important; overflow: visible !important; }
+            th, td { padding: 10px 8px !important; font-size: 12px !important; }
+        }
+    </style>
+</head>
+<body>
+<nav>
+    <div class="logo">👕 محل الملابس</div>
+    <div class="links">
+        <a href="/">الكاشير</a>
+        <a href="/products">المنتجات</a>
+        <a href="/invoices">الفواتير</a>
+        <a href="/reports">التقارير</a>
+        <a href="/low-stock">⚠️ تنبيه المخزون</a>
+        <a href="/fix-costs">💰 تصحيح التكاليف</a>
+        <a href="/logout" class="logout">تسجيل خروج</a>
+    </div>
+</nav>
+<div class="container">
+    <div class="table-panel">
+        <div class="panel-title">كل المنتجات في المخزن</div>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                <tr>
+                    <th>الباركود</th>
+                    <th>الاسم</th>
+                    <th>السعر (البيع)</th>
+                    <th>المخزون</th>
+                    <th>المقاس</th>
+                    <th>اللون</th>
+                    <th>التحكم</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for p in products %}
+                <tr id="row-{{ p.id }}">
+                    <td class="td-barcode" style="font-family: monospace; color: #a78bfa; font-weight: bold; letter-spacing: 1px;">{{ p.barcode if p.barcode else '' }}</td>
+                    <td class="td-name">{{ p.name }}</td>
+                    <td class="td-price" data-value="{{ p.price }}">{{ p.price }} جنيه</td>
+                    <td class="td-stock {{ 'stock-alert' if p.stock < 10 else '' }}">{{ p.stock }}</td>
+                    <td class="td-size" data-value="{{ p.size }}">{{ p.size if p.size else 'بدون مقاس' }}</td>
+                    <td class="td-color">{{ p.color if p.color else '' }}</td>
+                    <td>
+                        <div class="btn-actions">
+                            <span class="btn-edit" onclick="populateForm('{{ p.id }}', '{{ p.cost_price }}')">تعديل 📝</span>
+                            <a href="/products/delete/{{ p.id }}" class="btn-delete" onclick="return confirm('متأكد انك عايز تمسح المنتج ده؟')">حذف</a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="form-panel">
+        <div id="form-mode-title" class="panel-title">إدارة المنتجات</div>
+
+        <!-- أزرار اختيار طريقة الإدخال المزدوجة -->
+        <div class="mode-switcher">
+            <button type="button" id="btn-manual-mode" class="btn-mode active">📝 إدخال يدوي جديد</button>
+            <button type="button" id="btn-scanner-mode" class="btn-mode">⚡ تزويد بالباركود</button>
+        </div>
+
+        <form method="POST" action="/products" id="product-form">
+            <input type="hidden" name="product_id" id="form-product-id" value="">
+            <!-- حقل مخفي لتعريف السيرفر بنوع الفورم الحالي -->
+            <input type="hidden" name="form_mode" id="form-mode-input" value="manual">
+
+            <div class="form-group">
+                <label id="label-barcode">كود الباركود (اضرب بالليزر أو اترك الفراغ للتوليد التلقائي)</label>
+                <input type="text" name="barcode" id="form-barcode" placeholder="امسح الباركود أو سيبه فاضي">
+            </div>
+            <div class="form-group">
+                <label>اسم المنتج *</label>
+                <input type="text" name="name" id="form-name" required placeholder="مثال: تيشرت أوفر سايز">
+            </div>
+
+            <div class="form-group" id="cost-group">
+                <label>سعر التكلفة الأصلي (اختياري)</label>
+                <input type="number" step="0.01" name="cost_price" id="form-cost" placeholder="سعر الشراء الفعلي">
+                <span class="field-warning" id="cost-warning">⚠️ ملحوظة: ترك الخانة فارغة يجعل حساب صافي الأرباح غير دقيق لهذا المنتج.</span>
+            </div>
+
+            <div class="form-group">
+                <label>سعر البيع للجمهور (جنيه) *</label>
+                <input type="number" step="0.01" name="price" id="form-price" required placeholder="سعر البيع في المحل">
+            </div>
+
+            <div class="form-group">
+                <label id="label-stock">الكمية في المخزن *</label>
+                <input type="number" name="stock" id="form-stock" required placeholder="0">
+            </div>
+            <div class="form-group">
+                <label>المقاس</label>
+                <select name="size" id="form-size" style="width: 100%; padding: 12px; background: #13131f; border: 1px solid #ffffff10; border-radius: 10px; color: white; font-family: 'Cairo', sans-serif; outline: none;">
+                    <option value="">بدون مقاس</option>
+                    <option value="S">S</option>
+                    <option value="M">M</option>
+                    <option value="L">L</option>
+                    <option value="XL">XL</option>
+                    <option value="XXL">XXL</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>اللون</label>
+                <input type="text" name="color" id="form-color" list="colors-list" placeholder="اختار لون أو اكتب لون جديد...">
+                <datalist id="colors-list">
+                    <option value="أسود">
+                    <option value="أبيض">
+                    <option value="كحلي">
+                    <option value="رمادي">
+                    <option value="زيتي">
+                    <option value="بيج">
+                    <option value="أحمر">
+                    <option value="أزرق">
+                </datalist>
+            </div>
+            <button type="submit" class="btn-submit" id="submit-btn">✨ إضافة المنتج للمخزن</button>
+            <button type="button" class="btn-delete" id="cancel-edit-btn" style="display:none; margin-top:10px; text-align:center;" onclick="resetFormMode()">إلغاء التعديل والرجوع للإضافة</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    const btnManualMode = document.getElementById('btn-manual-mode');
+    const btnScannerMode = document.getElementById('btn-scanner-mode');
+    const formModeInput = document.getElementById('form-mode-input');
+    const formBarcode = document.getElementById('form-barcode');
+    const formStock = document.getElementById('form-stock');
+    const labelStock = document.getElementById('label-stock');
+    const labelBarcode = document.getElementById('label-barcode');
+    const submitBtn = document.getElementById('submit-btn');
+    const formModeTitle = document.getElementById('form-mode-title');
+
+    // الخانات اللي هتتقفل في وضع السكانر عشان تتملي أوتوماتيك
+    const autoFields = ['form-name', 'form-cost', 'form-price', 'form-color'];
+    const selectSize = document.getElementById('form-size');
+
+    // وضع الإدخال اليدوي العادي
+    btnManualMode.addEventListener('click', function() {
+        resetFormMode();
+    });
+
+    // وضع السكانر الذكي
+    btnScannerMode.addEventListener('click', function() {
+        document.getElementById('product-form').reset();
+        document.getElementById('form-product-id').value = "";
+        document.getElementById('cancel-edit-btn').style.display = "none";
+
+        btnManualMode.classList.remove('active');
+        btnScannerMode.classList.add('active');
+        formModeInput.value = "scanner";
+
+        formModeTitle.innerText = "⚡ وضع تزويد المخزن بالاسكانر";
+        formModeTitle.style.color = "#a78bfa";
+
+        labelBarcode.innerText = "اضرب باركود المنتج بالليزر الآن 💥";
+        labelStock.innerText = "الكمية المراد زيادتها للمخزن (+)";
+        submitBtn.innerText = "💾 حفظ وزيادة الكمية";
+        submitBtn.style.background = "linear-gradient(135deg, #7c3aed, #5b21b6)";
+
+        // قفل الخانات لتجنب الإدخال العشوائي والاعتماد على السكانر
+        autoFields.forEach(id => document.getElementById(id).setAttribute('readonly', true));
+        selectSize.setAttribute('disabled', true);
+
+        formBarcode.focus();
+    });
+
+    // مراقبة ضربة ليزر الباركود (مفتاح Enter من جهاز الباركود)
+    formBarcode.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault(); // نمنع إرسال الفورم فوراً
+
+            let barcodeValue = formBarcode.value.trim();
+            if (barcodeValue === "") return;
+
+            // لو احنا في وضع السكانر، اسحب البيانات فوراً من الداتا بيز
+            if (formModeInput.value === "scanner") {
+                fetch('/api/product/barcode/' + barcodeValue)
+                    .then(response => {
+                        if (!response.ok) throw new Error('not_found');
+                        return response.json();
+                    })
+                    .then(data => {
+                        // ملء البيانات المسترجعة تلقائياً
+                        document.getElementById('form-product-id').value = data.id;
+                        document.getElementById('form-name').value = data.name;
+                        document.getElementById('form-cost').value = data.cost_price ? data.cost_price : '';
+                        document.getElementById('form-price').value = data.price;
+                        document.getElementById('form-color').value = data.color;
+                        selectSize.value = data.size;
+
+                        // تفريغ خانة الكمية ونقل الفوكس إليها فوراً
+                        formStock.value = "";
+                        formStock.focus();
+                    })
+                    .catch(err => {
+                        alert("❌ الباركود ده مش مسجل في السيستم! من فضلك اضغط على زرار 'إدخال يدوي جديد' لتسجيله لأول مرة.");
+                        formBarcode.value = "";
+                        formBarcode.focus();
+                    });
+            }
+        }
+    });
+
+    // دالة سحب البيانات من الجدول وملئ الاستمارة تلقائياً للتعديل
+    function populateForm(id, costPrice) {
+        // عند الضغط على تعديل نرجع تلقائياً للوضع اليدوي لتمكين التعديل الكامل
+        switchIntoManualVisuals();
+
+        const row = document.getElementById('row-' + id);
+
+        const barcode = row.querySelector('.td-barcode').innerText.trim();
+        const name = row.querySelector('.td-name').innerText.trim();
+        const price = row.querySelector('.td-price').getAttribute('data-value');
+        const stock = row.querySelector('.td-stock').innerText.trim();
+        const size = row.querySelector('.td-size').getAttribute('data-value');
+        const color = row.querySelector('.td-color').innerText.trim();
+
+        document.getElementById('form-product-id').value = id;
+        document.getElementById('form-barcode').value = barcode;
+        document.getElementById('form-name').value = name;
+        document.getElementById('form-cost').value = (costPrice && costPrice !== '0.0' && costPrice !== 'None') ? costPrice : '';
+        document.getElementById('form-price').value = price;
+        document.getElementById('form-stock').value = stock;
+        document.getElementById('form-size').value = size;
+        document.getElementById('form-color').value = color;
+
+        formModeTitle.innerText = "📝 تعديل بيانات المنتج: " + name;
+        formModeTitle.style.color = "#3498db";
+        submitBtn.innerText = "💾 تحديث بيانات المنتج";
+        submitBtn.style.background = "linear-gradient(135deg, #3498db, #2980b9)";
+        document.getElementById('cancel-edit-btn').style.display = "block";
+
+        window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+
+    function switchIntoManualVisuals() {
+        btnScannerMode.classList.remove('active');
+        btnManualMode.classList.add('active');
+        formModeInput.value = "manual";
+
+        labelBarcode.innerText = "كود الباركود (اضرب بالليزر أو اترك الفراغ للتوليد التلقائي)";
+        labelStock.innerText = "الكمية في المخزن *";
+
+        // فتح الخانات للكتابة الحرة والتعديل
+        autoFields.forEach(id => document.getElementById(id).removeAttribute('readonly'));
+        selectSize.removeAttribute('disabled');
+    }
+
+    // دالة إلغاء وضع التعديل والرجوع للوضع الطبيعي (إضافة منتج جديد)
+    function resetFormMode() {
+        switchIntoManualVisuals();
+        document.getElementById('product-form').reset();
+        document.getElementById('form-product-id').value = "";
+
+        formModeTitle.innerText = "إضافة منتج جديد";
+        formModeTitle.style.color = "#a78bfa";
+        submitBtn.innerText = "✨ إضافة المنتج للمخزن";
+        submitBtn.style.background = "linear-gradient(135deg, #7c3aed, #5b21b6)";
+        document.getElementById('cancel-edit-btn').style.display = "none";
+    }
+</script>
+</body>
+</html>

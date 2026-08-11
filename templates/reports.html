@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <title>التقارير | محل الملابس</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Cairo', sans-serif; background: #13131f; color: #fff; min-height: 100vh; }
+        nav { background: #1c1c2e; padding: 0 30px; height: 60px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ffffff10; box-shadow: 0 2px 20px #0005; }
+        nav .logo { font-size: 20px; font-weight: 900; background: linear-gradient(135deg, #a78bfa, #7c3aed); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        nav .links a { color: #ffffff60; text-decoration: none; margin-left: 25px; font-size: 14px; font-weight: 600; transition: color 0.2s; }
+        nav .links a:hover { color: #a78bfa; }
+        nav .links a.active { color: #fff; background: rgba(124,58,237,0.1); padding: 5px 12px; border-radius: 8px; border: 1px solid rgba(124,58,237,0.2); }
+        nav .links a.logout { color: #e74c3c80; }
+        nav .links a.logout:hover { color: #e74c3c; }
+        .page { padding: 30px; max-width: 1200px; margin: 0 auto; }
+        .page-title { font-size: 22px; font-weight: 900; margin-bottom: 25px; color: #fff; }
+        .filter-bar { background: #1c1c2e; border: 1px solid #ffffff08; border-radius: 16px; padding: 18px 22px; margin-bottom: 25px; display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+        .filter-bar label { font-size: 13px; color: #ffffff60; font-weight: 600; }
+        .filter-bar input[type="date"] { padding: 8px 14px; background: #13131f; border: 1px solid #ffffff15; border-radius: 10px; color: #fff; font-family: 'Cairo', sans-serif; font-size: 13px; outline: none; }
+        .filter-bar input[type="date"]:focus { border-color: #7c3aed; }
+        .btn-filter { padding: 9px 20px; background: linear-gradient(135deg, #7c3aed, #5b21b6); border: none; border-radius: 10px; color: #fff; font-family: 'Cairo', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .btn-reset { padding: 9px 20px; background: transparent; border: 1px solid #ffffff15; border-radius: 10px; color: #ffffff60; font-family: 'Cairo', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+        .btn-reset:hover { border-color: #7c3aed; color: #a78bfa; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-bottom: 25px; }
+        .stat-card { background: #1c1c2e; border: 1px solid #ffffff08; border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 8px; }
+        .stat-card .icon { font-size: 28px; }
+        .stat-card .label { font-size: 12px; color: #ffffff50; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-card .value { font-size: 26px; font-weight: 900; }
+        .stat-card .value.purple { background: linear-gradient(135deg, #a78bfa, #7c3aed); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .stat-card .value.blue   { background: linear-gradient(135deg, #60a5fa, #3b82f6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .stat-card .value.orange { background: linear-gradient(135deg, #fbbf24, #f59e0b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .stat-card .sub { font-size: 12px; color: #ffffff30; }
+        .pay-stats { background: #1c1c2e; border: 1px solid #ffffff08; border-radius: 18px; padding: 22px; margin-bottom: 25px; }
+        .pay-stats h3 { font-size: 14px; font-weight: 700; color: #ffffff60; margin-bottom: 18px; }
+        .pay-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+        .pay-item { background: #13131f; border-radius: 14px; padding: 16px; text-align: center; border: 1px solid #ffffff08; }
+        .pay-item .pay-icon { font-size: 24px; margin-bottom: 8px; }
+        .pay-item .pay-label { font-size: 12px; color: #ffffff50; font-weight: 600; margin-bottom: 6px; }
+        .pay-item .pay-val { font-size: 20px; font-weight: 900; }
+        .pay-item.cash  .pay-val { color: #10b981; }
+        .pay-item.visa  .pay-val { color: #3b82f6; }
+        .pay-item.insta .pay-val { color: #a855f7; }
+        .profit-card { background: #1c1c2e; border: 1px solid #7c3aed30; border-radius: 18px; padding: 24px; margin-bottom: 25px; position: relative; overflow: hidden; }
+        .profit-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #7c3aed, #a855f7, #7c3aed); }
+        .profit-locked { text-align: center; padding: 10px 0; }
+        .profit-locked .lock-icon { font-size: 40px; margin-bottom: 12px; }
+        .profit-locked h3 { font-size: 16px; font-weight: 700; color: #ffffff80; margin-bottom: 6px; }
+        .profit-locked p { font-size: 13px; color: #ffffff40; margin-bottom: 18px; }
+        .profit-input-row { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+        .profit-password-input { padding: 10px 16px; background: #13131f; border: 1px solid #ffffff15; border-radius: 12px; color: #fff; font-family: 'Cairo', sans-serif; font-size: 15px; text-align: center; outline: none; width: 160px; letter-spacing: 4px; }
+        .profit-password-input:focus { border-color: #7c3aed; }
+        .btn-unlock { padding: 10px 22px; background: linear-gradient(135deg, #7c3aed, #5b21b6); border: none; border-radius: 12px; color: #fff; font-family: 'Cairo', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; }
+        .profit-error { color: #e74c3c; font-size: 13px; margin-top: 10px; display: none; }
+        .profit-unlocked { display: none; }
+        .profit-unlocked-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .profit-unlocked-header h3 { font-size: 15px; font-weight: 700; color: #a78bfa; }
+        .btn-lock-again { background: transparent; border: 1px solid #ffffff15; border-radius: 8px; padding: 5px 12px; color: #ffffff40; font-family: 'Cairo', sans-serif; font-size: 12px; cursor: pointer; }
+        .btn-lock-again:hover { border-color: #e74c3c50; color: #e74c3c; }
+        .profit-big { text-align: center; padding: 20px; background: #13131f; border-radius: 14px; border: 1px solid #7c3aed20; }
+        .profit-big .profit-label { font-size: 13px; color: #ffffff50; margin-bottom: 10px; font-weight: 600; }
+        .profit-big .profit-amount { font-size: 42px; font-weight: 900; background: linear-gradient(135deg, #34d399, #10b981); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .profit-big .profit-sub { font-size: 13px; color: #ffffff30; margin-top: 6px; }
+
+        /* 🏆 أكثر المنتجات مبيعاً */
+        .top-products-card { background: #1c1c2e; border: 1px solid #ffffff08; border-radius: 18px; padding: 24px; margin-bottom: 25px; }
+        .top-products-card h3 { font-size: 14px; font-weight: 700; color: #ffffff60; margin-bottom: 20px; }
+        .top-product-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid #ffffff06; }
+        .top-product-row:last-child { border-bottom: none; }
+        .top-rank { width: 28px; height: 28px; border-radius: 8px; background: #ffffff08; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: #ffffff40; flex-shrink: 0; }
+        .top-rank.gold   { background: rgba(251,191,36,0.15); color: #fbbf24; }
+        .top-rank.silver { background: rgba(148,163,184,0.15); color: #94a3b8; }
+        .top-rank.bronze { background: rgba(180,120,80,0.15); color: #b47850; }
+        .top-product-info { flex: 1; }
+        .top-product-name { font-size: 14px; font-weight: 700; margin-bottom: 5px; }
+        .top-product-bar-wrap { height: 5px; background: #ffffff08; border-radius: 10px; overflow: hidden; }
+        .top-product-bar { height: 5px; border-radius: 10px; background: linear-gradient(90deg, #7c3aed, #a78bfa); }
+        .top-product-stats { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
+        .top-product-qty { font-size: 16px; font-weight: 900; color: #a78bfa; }
+        .top-product-revenue { font-size: 12px; color: #ffffff40; }
+
+        .chart-card { background: #1c1c2e; border: 1px solid #ffffff08; border-radius: 18px; padding: 24px; margin-bottom: 25px; }
+        .chart-card h3 { font-size: 14px; font-weight: 700; color: #ffffff60; margin-bottom: 20px; }
+        .chart-wrapper { position: relative; height: 260px; }
+        @media (max-width: 768px) {
+            .page { padding: 15px; }
+            .filter-bar { flex-direction: column; align-items: flex-start; }
+            .stats-grid { grid-template-columns: 1fr 1fr; }
+            .pay-row { grid-template-columns: 1fr; }
+            .profit-amount { font-size: 32px !important; }
+        }
+    </style>
+</head>
+<body>
+<nav>
+    <div class="logo">👕 محل الملابس</div>
+    <div class="links">
+        <a href="/">الكاشير</a>
+        <a href="/products">المنتجات</a>
+        <a href="/invoices">الفواتير</a>
+        <a href="/reports" class="active">التقارير</a>
+        <a href="/low-stock">⚠️ تنبيه المخزون</a>
+        <a href="/fix-costs">💰 تصحيح التكاليف</a>
+        <a href="/logout" class="logout">تسجيل خروج</a>
+    </div>
+</nav>
+
+<div class="page">
+    <div class="page-title">📊 التقارير والإحصائيات</div>
+
+    <form method="GET" action="/reports">
+        <div class="filter-bar">
+            <label>من:</label>
+            <input type="date" name="start_date" value="{{ start_date or '' }}">
+            <label>إلى:</label>
+            <input type="date" name="end_date" value="{{ end_date or '' }}">
+            <button type="submit" class="btn-filter">🔍 تصفية</button>
+            <a href="/reports" class="btn-reset">✕ إلغاء الفلتر</a>
+        </div>
+    </form>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="icon">💰</div>
+            <div class="label">إجمالي المبيعات</div>
+            <div class="value purple">{{ "{:,.0f}".format(total_sales) }} ج</div>
+            <div class="sub">بعد الخصومات والمرتجعات</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">🧾</div>
+            <div class="label">عدد الفواتير</div>
+            <div class="value blue">{{ "{:,}".format(total_invoices) }}</div>
+            <div class="sub">فاتورة مكتملة</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">📦</div>
+            <div class="label">عدد المنتجات</div>
+            <div class="value orange">{{ "{:,}".format(total_products) }}</div>
+            <div class="sub">صنف في النظام</div>
+        </div>
+        {% if total_invoices > 0 %}
+        <div class="stat-card">
+            <div class="icon">🛍️</div>
+            <div class="label">متوسط قيمة الفاتورة</div>
+            <div class="value purple">{{ "{:,.0f}".format(total_sales / total_invoices) }} ج</div>
+            <div class="sub">لكل عملية بيع</div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="pay-stats">
+        <h3>💳 إجمالي المبيعات حسب طريقة الدفع</h3>
+        <div class="pay-row">
+            <div class="pay-item cash">
+                <div class="pay-icon">💵</div>
+                <div class="pay-label">كاش</div>
+                <div class="pay-val">{{ "{:,.0f}".format(cash_sales) }} ج</div>
+            </div>
+            <div class="pay-item visa">
+                <div class="pay-icon">💳</div>
+                <div class="pay-label">فيزا</div>
+                <div class="pay-val">{{ "{:,.0f}".format(visa_sales) }} ج</div>
+            </div>
+            <div class="pay-item insta">
+                <div class="pay-icon">📱</div>
+                <div class="pay-label">انستا باي</div>
+                <div class="pay-val">{{ "{:,.0f}".format(instapay_sales) }} ج</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="profit-card">
+        <div class="profit-locked" id="profitLocked">
+            <div class="lock-icon">🔒</div>
+            <h3>صافي الربح</h3>
+            <p>هذا القسم محمي — لصاحب البراند فقط</p>
+            <div class="profit-input-row">
+                <input type="password" class="profit-password-input" id="profitPasswordInput"
+                       placeholder="● ● ● ●" maxlength="10"
+                       onkeydown="if(event.key==='Enter') unlockProfit()">
+                <button class="btn-unlock" onclick="unlockProfit()">🔓 فتح</button>
+            </div>
+            <div class="profit-error" id="profitError">❌ الباسورد غلط، حاول تاني</div>
+        </div>
+        <div class="profit-unlocked" id="profitUnlocked">
+            <div class="profit-unlocked-header">
+                <h3>🔓 صافي الربح الفعلي</h3>
+                <button class="btn-lock-again" onclick="lockProfit()">🔒 قفل</button>
+            </div>
+            <div class="profit-big">
+                <div class="profit-label">صافي الربح بعد استبعاد التكلفة والخصومات</div>
+                <div class="profit-amount" id="profitAmountDisplay">0 ج</div>
+                <div class="profit-sub" id="profitSubDisplay"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 🏆 أكثر المنتجات مبيعاً -->
+    {% if top_products %}
+    <div class="top-products-card">
+        <h3>🏆 أكثر المنتجات مبيعاً</h3>
+        {% set max_qty = top_products[0][1]['qty'] %}
+        {% for name, stats in top_products %}
+        <div class="top-product-row">
+            <div class="top-rank {{ 'gold' if loop.index == 1 else 'silver' if loop.index == 2 else 'bronze' if loop.index == 3 else '' }}">
+                {{ loop.index }}
+            </div>
+            <div class="top-product-info">
+                <div class="top-product-name">{{ name }}</div>
+                <div class="top-product-bar-wrap">
+                    <div class="top-product-bar" style="width: {{ (stats['qty'] / max_qty * 100) | int }}%"></div>
+                </div>
+            </div>
+            <div class="top-product-stats">
+                <div class="top-product-qty">{{ "{:,}".format(stats['qty']) }} قطعة</div>
+                <div class="top-product-revenue">{{ "{:,.0f}".format(stats['revenue']) }} ج</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if chart_labels %}
+    <div class="chart-card">
+        <h3>📈 المبيعات اليومية</h3>
+        <div class="chart-wrapper">
+            <canvas id="salesChart"></canvas>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+
+<script>
+    const TOTAL_PROFIT = {{ total_profit }};
+    const TOTAL_SALES  = {{ total_sales }};
+
+    function formatMoney(num) {
+        return num.toLocaleString('ar-EG', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) + ' ج';
+    }
+
+    function unlockProfit() {
+        let password = document.getElementById("profitPasswordInput").value;
+        let errorEl  = document.getElementById("profitError");
+        errorEl.style.display = "none";
+        fetch("/api/verify-profit-password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: password })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById("profitLocked").style.display   = "none";
+                document.getElementById("profitUnlocked").style.display = "block";
+                let profitEl = document.getElementById("profitAmountDisplay");
+profitEl.textContent = (TOTAL_PROFIT < 0 ? "−" : "") + formatMoney(Math.abs(TOTAL_PROFIT));
+let margin = TOTAL_SALES > 0 ? ((TOTAL_PROFIT / TOTAL_SALES) * 100).toFixed(1) : 0;
+document.getElementById("profitSubDisplay").textContent = "هامش الربح: " + margin + "%";
+
+// لون الربح حسب القيمة
+if (TOTAL_PROFIT < 0) {
+    profitEl.style.background = "none";
+    profitEl.style.webkitTextFillColor = "#e74c3c";
+    profitEl.style.color = "#e74c3c";
+} else {
+    profitEl.style.background = "linear-gradient(135deg, #34d399, #10b981)";
+    profitEl.style.webkitBackgroundClip = "text";
+    profitEl.style.webkitTextFillColor = "transparent";
+}
+            } else {
+                errorEl.style.display = "block";
+                document.getElementById("profitPasswordInput").value = "";
+                document.getElementById("profitPasswordInput").focus();
+            }
+        })
+        .catch(() => { document.getElementById("profitError").style.display = "block"; });
+    }
+
+    function lockProfit() {
+        document.getElementById("profitLocked").style.display   = "block";
+        document.getElementById("profitUnlocked").style.display = "none";
+        document.getElementById("profitPasswordInput").value    = "";
+    }
+
+    {% if chart_labels %}
+    const ctx = document.getElementById('salesChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: {{ chart_labels | tojson }},
+            datasets: [{
+                label: 'المبيعات (جنيه)',
+                data: {{ chart_data | tojson }},
+                borderColor: '#7c3aed',
+                backgroundColor: 'rgba(124,58,237,0.08)',
+                borderWidth: 2.5,
+                pointBackgroundColor: '#a78bfa',
+                pointRadius: 4,
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: { callbacks: { label: ctx => ctx.parsed.y.toLocaleString('ar-EG') + ' ج' } }
+            },
+            scales: {
+                x: { ticks: { color: '#ffffff40', font: { family: 'Cairo', size: 11 } }, grid: { color: '#ffffff08' } },
+                y: { ticks: { color: '#ffffff40', font: { family: 'Cairo', size: 11 }, callback: v => v.toLocaleString('ar-EG') + ' ج' }, grid: { color: '#ffffff08' } }
+            }
+        }
+    });
+    {% endif %}
+</script>
+</body>
+</html>

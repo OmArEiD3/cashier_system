@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <title>تنبيه المخزون | محل الملابس</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Cairo', sans-serif; background: #13131f; color: #fff; min-height: 100vh; }
+        nav { background: #1c1c2e; padding: 0 30px; height: 60px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ffffff10; box-shadow: 0 2px 20px #0005; }
+        nav .logo { font-size: 20px; font-weight: 900; background: linear-gradient(135deg, #a78bfa, #7c3aed); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        nav .links a { color: #ffffff60; text-decoration: none; margin-left: 25px; font-size: 14px; font-weight: 600; transition: color 0.2s; }
+        nav .links a:hover { color: #a78bfa; }
+        nav .links a.active { color: #fff; background: rgba(124,58,237,0.1); padding: 5px 12px; border-radius: 8px; border: 1px solid rgba(124,58,237,0.2); }
+        nav .links a.logout { color: #e74c3c80; }
+        nav .links a.logout:hover { color: #e74c3c; }
+ 
+        .page { padding: 30px; max-width: 1100px; margin: 0 auto; }
+ 
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 15px; }
+        .page-title { font-size: 22px; font-weight: 900; }
+ 
+        .threshold-form { display: flex; align-items: center; gap: 10px; background: #1c1c2e; padding: 10px 16px; border-radius: 14px; border: 1px solid #ffffff08; }
+        .threshold-form label { font-size: 13px; color: #ffffff50; font-weight: 600; }
+        .threshold-form input { width: 70px; padding: 7px 10px; background: #13131f; border: 1px solid #ffffff15; border-radius: 10px; color: #fff; font-family: 'Cairo', sans-serif; font-size: 14px; text-align: center; outline: none; }
+        .threshold-form input:focus { border-color: #7c3aed; }
+        .threshold-form button { padding: 8px 18px; background: linear-gradient(135deg, #7c3aed, #5b21b6); border: none; border-radius: 10px; color: #fff; font-family: 'Cairo', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; }
+ 
+        .summary-bar { display: flex; gap: 15px; margin-bottom: 25px; flex-wrap: wrap; }
+        .summary-card { background: #1c1c2e; border: 1px solid #ffffff08; border-radius: 16px; padding: 16px 22px; display: flex; align-items: center; gap: 12px; }
+        .summary-card .s-icon { font-size: 26px; }
+        .summary-card .s-info .s-label { font-size: 11px; color: #ffffff40; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+        .summary-card .s-info .s-val { font-size: 22px; font-weight: 900; }
+        .s-val.red    { color: #e74c3c; }
+        .s-val.orange { color: #f39c12; }
+        .s-val.purple { background: linear-gradient(135deg, #a78bfa, #7c3aed); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+ 
+        .table-wrapper { background: #1c1c2e; border-radius: 20px; overflow: hidden; border: 1px solid #ffffff08; }
+        table { width: 100%; border-collapse: collapse; text-align: right; }
+        th { background: #252538; color: #a78bfa; padding: 15px 20px; font-size: 13px; font-weight: 700; border-bottom: 1px solid #ffffff08; }
+        td { padding: 15px 20px; border-bottom: 1px solid #ffffff05; font-size: 14px; color: rgba(255,255,255,0.75); vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover { background: rgba(255,255,255,0.01); }
+ 
+        .stock-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 20px; font-size: 13px; font-weight: 900; }
+        .stock-pill.empty  { background: rgba(231,76,60,0.15);  color: #e74c3c; border: 1px solid rgba(231,76,60,0.3); }
+        .stock-pill.danger { background: rgba(231,76,60,0.10);  color: #e74c3c; border: 1px solid rgba(231,76,60,0.2); }
+        .stock-pill.warn   { background: rgba(243,156,18,0.10); color: #f39c12; border: 1px solid rgba(243,156,18,0.2); }
+        .stock-pill.ok     { background: rgba(16,185,129,0.10); color: #10b981; border: 1px solid rgba(16,185,129,0.2); }
+ 
+        .stock-bar-wrap { width: 120px; height: 6px; background: #ffffff08; border-radius: 10px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
+        .stock-bar { height: 6px; border-radius: 10px; }
+ 
+        .btn-restock { display: inline-block; padding: 5px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; background: rgba(124,58,237,0.1); color: #a78bfa; border: 1px solid rgba(124,58,237,0.2); text-decoration: none; transition: 0.2s; }
+        .btn-restock:hover { background: #7c3aed; color: #fff; }
+ 
+        .empty-state { text-align: center; padding: 60px; color: #ffffff20; }
+        .empty-state .e-icon { font-size: 60px; margin-bottom: 15px; }
+        .empty-state p { font-size: 16px; font-weight: 600; color: #10b981; }
+        .empty-state small { font-size: 13px; color: #ffffff30; display: block; margin-top: 5px; }
+ 
+        @media (max-width: 768px) {
+            nav { flex-direction: column; height: auto; padding: 15px; gap: 15px; }
+            nav .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+            nav .links a { margin-left: 0; }
+            .page { padding: 15px; }
+            .page-header { flex-direction: column; align-items: flex-start; }
+            th, td { padding: 10px 12px; font-size: 12px; }
+            .stock-bar-wrap { display: none; }
+        }
+    </style>
+</head>
+<body>
+ 
+<nav>
+    <div class="logo">👕 محل الملابس</div>
+    <div class="links">
+        <a href="/">الكاشير</a>
+        <a href="/products">المنتجات</a>
+        <a href="/invoices">الفواتير</a>
+        <a href="/reports">التقارير</a>
+        <a href="/low-stock" class="active">⚠️ تنبيه المخزون</a>
+        <a href="/fix-costs">💰 تصحيح التكاليف</a>
+        <a href="/logout" class="logout">تسجيل خروج</a>
+    </div>
+</nav>
+ 
+<div class="page">
+ 
+    <div class="page-header">
+        <div class="page-title">⚠️ تنبيه نفاد المخزون</div>
+        <form method="GET" action="/low-stock" class="threshold-form">
+            <label>إظهار المنتجات أقل من</label>
+            <input type="number" name="threshold" value="{{ threshold }}" min="1" max="999">
+            <label>قطعة</label>
+            <button type="submit">تحديث</button>
+        </form>
+    </div>
+ 
+    {% set empty_count  = products | selectattr('stock', 'eq', 0) | list | length %}
+    {% set danger_count = products | selectattr('stock', 'gt', 0) | selectattr('stock', 'le', 3) | list | length %}
+ 
+    <div class="summary-bar">
+        <div class="summary-card">
+            <div class="s-icon">📦</div>
+            <div class="s-info">
+                <div class="s-label">إجمالي منتجات تحتاج تزويد</div>
+                <div class="s-val purple">{{ products | length }}</div>
+            </div>
+        </div>
+        <div class="summary-card">
+            <div class="s-icon">🚨</div>
+            <div class="s-info">
+                <div class="s-label">نفذ تماماً (صفر)</div>
+                <div class="s-val red">{{ empty_count }}</div>
+            </div>
+        </div>
+        <div class="summary-card">
+            <div class="s-icon">⚠️</div>
+            <div class="s-info">
+                <div class="s-label">خطر (1 → 3 قطع)</div>
+                <div class="s-val orange">{{ danger_count }}</div>
+            </div>
+        </div>
+    </div>
+ 
+    <div class="table-wrapper">
+        {% if products %}
+        <table>
+            <thead>
+                <tr>
+                    <th>المنتج</th>
+                    <th>المقاس</th>
+                    <th>اللون</th>
+                    <th>سعر البيع</th>
+                    <th style="text-align:center;">الكمية المتبقية</th>
+                    <th style="text-align:center;">الحالة</th>
+                    <th style="text-align:center;">إجراء</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                {% set pct = [((p.stock / threshold) * 100) | int, 100] | min %}
+                {% if p.stock == 0 %}
+                    {% set bar_color = '#e74c3c' %}
+                    {% set pill_class = 'empty' %}
+                    {% set status_label = '🚨 نفذ تماماً' %}
+                {% elif p.stock <= 3 %}
+                    {% set bar_color = '#e74c3c' %}
+                    {% set pill_class = 'danger' %}
+                    {% set status_label = '🔴 خطر' %}
+                {% elif p.stock <= 6 %}
+                    {% set bar_color = '#f39c12' %}
+                    {% set pill_class = 'warn' %}
+                    {% set status_label = '🟡 منخفض' %}
+                {% else %}
+                    {% set bar_color = '#a78bfa' %}
+                    {% set pill_class = 'ok' %}
+                    {% set status_label = '🟣 قريب من الحد' %}
+                {% endif %}
+                <tr>
+                    <td style="font-weight: 700; color: #fff;">{{ p.name }}</td>
+                    <td>{{ p.size if p.size else '—' }}</td>
+                    <td>{{ p.color if p.color else '—' }}</td>
+                    <td style="color: #a78bfa; font-weight: 700;">{{ p.price }} ج</td>
+                    <td style="text-align:center;">
+                        <span class="stock-bar-wrap">
+                            <span class="stock-bar" style="width:{{ pct }}%; background:{{ bar_color }};"></span>
+                        </span>
+                        <span class="stock-pill {{ pill_class }}">{{ p.stock }} قطعة</span>
+                    </td>
+                    <td style="text-align:center; font-size:13px; font-weight:700;">{{ status_label }}</td>
+                    <td style="text-align:center;">
+                        <a href="/products" class="btn-restock">+ تزويد</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <div class="e-icon">✅</div>
+            <p>ممتاز! كل المنتجات بخير</p>
+            <small>مفيش منتجات أقل من {{ threshold }} قطعة دلوقتي</small>
+        </div>
+        {% endif %}
+    </div>
+ 
+</div>
+</body>
+</html>
