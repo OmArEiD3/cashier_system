@@ -32,25 +32,12 @@ class Invoice(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     total = db.Column(db.Float, nullable=False)
     subtotal = db.Column(db.Float, default=0.0)
-    # قيمة خصم الفاتورة الكاملة بالجنيه (تُحسب تلقائياً من discount_percent، وتُعاد حسابها بعد أي استرجاع)
     discount = db.Column(db.Float, default=0.0)
-    # نسبة خصم الفاتورة الكاملة كما أدخلها الكاشير، ثابتة لا تتغير مع الاسترجاع الجزئي
-    discount_percent = db.Column(db.Float, default=0.0)
-    # إجمالي خصومات القطع الفردية (المتبقية غير المرتجعة)
-    item_discount_total = db.Column(db.Float, default=0.0)
     total_profit = db.Column(db.Float, default=0.0)
     date = db.Column(db.DateTime, default=datetime.now)
-    # تُصبح True فقط عندما تُرتجع كل قطع الفاتورة (سواء دفعة واحدة أو بالتدريج)
     is_returned = db.Column(db.Boolean, default=False)
     payment_method = db.Column(db.String(20), default='cash')
     items = db.relationship('InvoiceItem', backref='invoice', cascade="all, delete-orphan")
-
-    @property
-    def is_partially_returned(self):
-        """True لو فيه قطع اتردت لكن مش كل الفاتورة."""
-        if self.is_returned:
-            return False
-        return any((item.returned_quantity or 0) > 0 for item in self.items)
 
 
 class InvoiceItem(db.Model):
@@ -61,63 +48,6 @@ class InvoiceItem(db.Model):
     quantity = db.Column(db.Integer)
     cost_price = db.Column(db.Float, default=0.0)
     price = db.Column(db.Float)
-    # خصم بالجنيه على كامل كمية هذا السطر (وليس للقطعة الواحدة)
-    discount = db.Column(db.Float, default=0.0)
-    # عدد القطع اللي اتردت من هذا السطر (يمكن يكون جزء من الكمية أو كلها)
-    returned_quantity = db.Column(db.Integer, default=0)
-
-    @property
-    def remaining_quantity(self):
-        return self.quantity - (self.returned_quantity or 0)
-
-
-def recalc_invoice_totals(invoice):
-    """
-    يعيد حساب إجمالي الفاتورة والربح والخصومات بناءً على الكميات المتبقية
-    (بعد استبعاد أي قطع تم استرجاعها). يُستخدم بعد أي عملية استرجاع كلي أو جزئي،
-    وكذلك بعد تصحيح سعر تكلفة منتج مؤثر على فواتير سابقة.
-    """
-    subtotal = 0.0
-    item_discount_total = 0.0
-    total_cost = 0.0
-
-    for item in invoice.items:
-        remaining_qty = item.remaining_quantity
-        if remaining_qty <= 0:
-            continue
-        # نوزّع خصم السطر بالتساوي على وحداته لحساب الخصم الخاص بالكمية المتبقية فقط
-        unit_discount = (item.discount or 0.0) / item.quantity if item.quantity else 0.0
-        subtotal += item.price * remaining_qty
-        item_discount_total += unit_discount * remaining_qty
-        total_cost += (item.cost_price or 0.0) * remaining_qty
-
-    subtotal_after_item_discount = subtotal - item_discount_total
-    global_discount_amount = subtotal_after_item_discount * (invoice.discount_percent or 0.0) / 100.0
-    global_discount_amount = max(0.0, min(global_discount_amount, subtotal_after_item_discount))
-
-    invoice.subtotal = subtotal
-    invoice.item_discount_total = item_discount_total
-    invoice.discount = global_discount_amount
-    invoice.total = max(0.0, subtotal_after_item_discount - global_discount_amount)
-    invoice.total_profit = invoice.total - total_cost
-
-
-def process_item_return(item, quantity):
-    """
-    يرجّع كمية محددة من سطر فاتورة: يزود المخزون ويُحدّث عدد القطع المرتجعة.
-    يرجع عدد القطع اللي فعلاً اترجعت (يمكن يكون أقل من المطلوب لو تجاوز المتاح).
-    """
-    remaining = item.remaining_quantity
-    quantity = min(quantity, remaining)
-    if quantity <= 0:
-        return 0
-
-    product = db.session.get(Product, item.product_id)
-    if product:
-        product.stock += quantity
-
-    item.returned_quantity = (item.returned_quantity or 0) + quantity
-    return quantity
 
 
 def login_required(f):
@@ -199,7 +129,6 @@ def products():
                         for inv_id in affected_invoice_ids:
                             inv = Invoice.query.get(inv_id)
                             if inv and not inv.is_returned:
-                                recalc_invoice_totals(inv)
 
                     db.session.commit()
                     return redirect(url_for("products"))
@@ -267,23 +196,13 @@ def get_product_by_barcode(barcode_code):
 def create_invoice():
     data = request.get_json()
     items = data.get("items", [])
-    # نسبة خصم على الفاتورة كاملة (0-100)
-    discount_percent = float(data.get("discount_percent", 0.0) or 0.0)
-    discount_percent = max(0.0, min(100.0, discount_percent))
     payment_method = data.get("payment_method", "cash")
 
     if not items:
         return jsonify({"error": "مفيش منتجات"}), 400
 
-    subtotal = 0.0
-    item_discount_total = 0.0
-    total_cost_items = 0.0
 
     # إنشاء الفاتورة أولاً
-    invoice = Invoice(
-        total=0, subtotal=0, discount=0, discount_percent=discount_percent,
-        item_discount_total=0, total_profit=0, payment_method=payment_method
-    )
     db.session.add(invoice)
     db.session.flush()  # هذا يضمن الحصول على invoice.id قبل الـ commit
 
@@ -294,16 +213,6 @@ def create_invoice():
 
         if product:
             quantity = int(item["quantity"])
-            if quantity <= 0:
-                continue
-
-            line_raw = product.price * quantity
-            # خصم مباشر بالجنيه على هذا السطر (القطعة/المنتج) بالتحديد
-            line_discount = float(item.get("discount", 0.0) or 0.0)
-            line_discount = max(0.0, min(line_discount, line_raw))
-
-            subtotal += line_raw
-            item_discount_total += line_discount
 
             # حساب التكلفة
             effective_cost = product.cost_price if (product.cost_price and product.cost_price > 0) else product.price
@@ -319,19 +228,10 @@ def create_invoice():
                 product_name=product.name,
                 quantity=quantity,
                 cost_price=effective_cost,
-                price=product.price,
-                discount=line_discount
             )
             db.session.add(invoice_item)
 
-    # حساب الإجماليات النهائية: أولاً خصومات القطع، بعدين خصم الفاتورة العام
-    subtotal_after_item_discount = subtotal - item_discount_total
-    global_discount_amount = subtotal_after_item_discount * discount_percent / 100.0
-
     invoice.subtotal = subtotal
-    invoice.item_discount_total = item_discount_total
-    invoice.discount = global_discount_amount
-    invoice.total = max(0.0, subtotal_after_item_discount - global_discount_amount)
     invoice.total_profit = invoice.total - total_cost_items
 
     db.session.commit()
@@ -341,60 +241,13 @@ def create_invoice():
 @app.route("/invoices/return/<int:id>")
 @login_required
 def return_invoice(id):
-    """استرجاع الفاتورة بالكامل (كل القطع المتبقية غير المرتجعة)."""
     invoice = Invoice.query.get_or_404(id)
     if invoice.is_returned:
         return redirect(url_for("invoices"))
-
     for item in invoice.items:
-        process_item_return(item, item.remaining_quantity)
-
     invoice.is_returned = True
-    recalc_invoice_totals(invoice)
     db.session.commit()
     return redirect(url_for("invoices"))
-
-
-@app.route("/invoices/return_item/<int:item_id>", methods=["POST"])
-@login_required
-def return_invoice_item(item_id):
-    """استرجاع كمية محددة (جزء أو كل الكمية) من منتج معين داخل فاتورة، بدون التأثير على باقي الفاتورة."""
-    item = InvoiceItem.query.get_or_404(item_id)
-    invoice = item.invoice
-
-    if invoice.is_returned:
-        return jsonify({"error": "الفاتورة مرتجعة بالكامل بالفعل"}), 400
-
-    data = request.get_json(silent=True) or {}
-    try:
-        quantity = int(data.get("quantity", 0))
-    except (TypeError, ValueError):
-        return jsonify({"error": "كمية غير صحيحة"}), 400
-
-    remaining = item.remaining_quantity
-    if remaining <= 0:
-        return jsonify({"error": "لا يوجد كمية متبقية لاسترجاعها من هذا المنتج"}), 400
-    if quantity <= 0:
-        return jsonify({"error": "الكمية يجب أن تكون أكبر من صفر"}), 400
-    if quantity > remaining:
-        return jsonify({"error": f"الكمية المطلوبة أكبر من المتاح ({remaining})"}), 400
-
-    returned_qty = process_item_return(item, quantity)
-
-    # لو كل قطع الفاتورة اترجعت، نعتبر الفاتورة مرتجعة بالكامل
-    if all(it.remaining_quantity <= 0 for it in invoice.items):
-        invoice.is_returned = True
-
-    recalc_invoice_totals(invoice)
-    db.session.commit()
-
-    return jsonify({
-        "success": True,
-        "returned_qty": returned_qty,
-        "item_remaining": item.remaining_quantity,
-        "invoice_total": invoice.total,
-        "is_returned": invoice.is_returned
-    })
 
 
 @app.route("/invoices", methods=["GET"])
@@ -518,7 +371,6 @@ def fix_costs():
                         for inv_id in affected_invoice_ids:
                             inv = Invoice.query.get(inv_id)
                             if inv and not inv.is_returned:
-                                recalc_invoice_totals(inv)
                         updated += 1
         db.session.commit()
         return redirect(url_for("fix_costs", updated=updated))
@@ -531,22 +383,10 @@ def fix_costs():
 
 with app.app_context():
     db.create_all()
-    # ترقية بسيطة لقاعدة البيانات: إضافة أي أعمدة جديدة لقواعد بيانات قديمة موجودة بالفعل.
-    # كل ALTER TABLE بمفرده جوه try/except عشان لو العمود موجود مسبقاً محاولة الإضافة تفشل بهدوء.
-    migration_statements = [
-        "ALTER TABLE invoice ADD COLUMN payment_method VARCHAR(20) DEFAULT 'cash'",
-        "ALTER TABLE invoice ADD COLUMN discount_percent FLOAT DEFAULT 0.0",
-        "ALTER TABLE invoice ADD COLUMN item_discount_total FLOAT DEFAULT 0.0",
-        "ALTER TABLE invoice_item ADD COLUMN discount FLOAT DEFAULT 0.0",
-        "ALTER TABLE invoice_item ADD COLUMN returned_quantity INTEGER DEFAULT 0",
-    ]
     with db.engine.connect() as conn:
-        for statement in migration_statements:
             try:
-                conn.execute(text(statement))
                 conn.commit()
             except Exception:
-                conn.rollback()
 
 
 if __name__ == "__main__":

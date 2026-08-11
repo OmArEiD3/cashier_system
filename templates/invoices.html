@@ -38,15 +38,6 @@ tr.returned-row { opacity: 0.45; background: rgba(231,76,60,0.02); }
 .badge-status { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; }
 .badge-status.active { background: rgba(16,185,129,0.1); color: #10b981; border: 1px solid rgba(16,185,129,0.2); }
 .badge-status.returned { background: rgba(231,76,60,0.1); color: #e74c3c; border: 1px solid rgba(231,76,60,0.2); }
-.badge-status.partial { background: rgba(255,159,67,0.1); color: #ff9f43; border: 1px solid rgba(255,159,67,0.2); }
-.items-list .item-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-.items-list .item-row:last-child { margin-bottom: 0; }
-.items-list .item-returned { text-decoration: line-through; opacity: 0.4; }
-.items-list .returned-tag { font-size: 10px; color: #ff9f43; }
-.btn-return-item { background: rgba(255,159,67,0.08); color: #ff9f43; border: 1px solid rgba(255,159,67,0.2); padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; transition: 0.2s; }
-.btn-return-item:hover { background: #ff9f43; color: #fff; }
-.discount-cell { display: flex; flex-direction: column; gap: 2px; }
-.discount-cell .item-disc { font-size: 11px; color: #ff9f43; }
 .badge-payment { padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; display: inline-block; }
 .badge-cash     { background: rgba(16,185,129,0.1); color: #10b981; border: 1px solid rgba(16,185,129,0.2); }
 .badge-visa     { background: rgba(59,130,246,0.1); color: #3b82f6; border: 1px solid rgba(59,130,246,0.2); }
@@ -126,30 +117,8 @@ tr.returned-row { opacity: 0.45; background: rgba(231,76,60,0.02); }
                     <td style="font-size:13px; color:rgba(255,255,255,0.4);">{{ inv.date.strftime('%Y-%m-%d %H:%M') }}</td>
                     <td class="items-list" id="items-{{ inv.id }}">
                         {% for item in inv.items %}
-                        <div class="item-row">
-                            <span class="{{ 'item-returned' if item.remaining_quantity <= 0 else '' }}"
-                                  data-name="{{ item.product_name }}"
-                                  data-qty="{{ item.remaining_quantity }}"
-                                  data-price="{{ item.price }}"
-                                  data-discount="{{ item.discount or 0 }}"
-                                  data-item-qty="{{ item.quantity }}">
-                                {{ item.product_name }} (x{{ item.quantity }}){% if item.discount %} <span class="item-disc">-{{ "%.0f"|format(item.discount) }}ج</span>{% endif %}
                             </span>
-                            {% if item.returned_quantity %}
-                                <span class="returned-tag">(مرتجع: {{ item.returned_quantity }})</span>
-                            {% endif %}
-                            {% if not inv.is_returned and item.remaining_quantity > 0 %}
-                                <button class="btn-return-item" onclick="returnItem({{ item.id }}, {{ item.remaining_quantity }}, '{{ item.product_name|replace("'", "\\'") }}')">إرجاع قطعة 🔁</button>
-                            {% endif %}
-                        </div>
                         {% endfor %}
-                    </td>
-                    <td>
-                        <div class="discount-cell">
-                            {% if inv.discount_percent %}<span style="color:#ff9f43;">{{ "%.1f"|format(inv.discount_percent) }}%</span>{% endif %}
-                            {% if inv.item_discount_total %}<span class="item-disc">قطع: {{ "%.0f"|format(inv.item_discount_total) }}ج</span>{% endif %}
-                            {% if not inv.discount_percent and not inv.item_discount_total %}<span style="color:#ff9f43;">0%</span>{% endif %}
-                        </div>
                     </td>
                     <td style="text-align:center;">
                         {% if inv.payment_method == 'visa' %}
@@ -164,16 +133,12 @@ tr.returned-row { opacity: 0.45; background: rgba(231,76,60,0.02); }
                     <td style="text-align:center;">
                         {% if inv.is_returned %}
                             <span class="badge-status returned">مرتجع 🛑</span>
-                        {% elif inv.is_partially_returned %}
-                            <span class="badge-status partial">مرتجع جزئياً ⚠️</span>
                         {% else %}
                             <span class="badge-status active">نشطة ✓</span>
                         {% endif %}
                     </td>
                     <td class="actions-cell">
-                        <button class="btn-print" onclick="printInvoice({{ inv.id }}, '{{ inv.date.strftime('%Y-%m-%d %H:%M') }}', '{{ inv.payment_method or 'cash' }}', {{ inv.discount_percent or 0 }}, {{ inv.item_discount_total or 0 }})">طباعة 🖨️</button>
                         {% if not inv.is_returned %}
-                        <button class="btn-return" onclick="if(confirm('⚠️ هل أنت متأكد من إرجاع الفاتورة كاملة؟')) window.location.href='/invoices/return/{{ inv.id }}';">إرجاع الفاتورة 🔄</button>
                         {% endif %}
                     </td>
                 </tr>
@@ -193,46 +158,25 @@ tr.returned-row { opacity: 0.45; background: rgba(231,76,60,0.02); }
     flatpickr("#start_date", { dateFormat: "Y-m-d", theme: "dark" });
     flatpickr("#end_date",   { dateFormat: "Y-m-d", theme: "dark" });
 
-    function printInvoice(id, dateStr, paymentMethod, discountPercent, itemDiscountTotalFallback) {
         let printArea = document.getElementById("printArea");
         let totalText = document.getElementById("total-" + id).textContent;
-        // نأخذ فقط القطع اللي لسه متبقية (مش مرتجعة) عشان الفاتورة المطبوعة تعكس الوضع الحالي
-        let itemsSpan = document.querySelectorAll("#items-" + id + " span[data-qty]:not(.item-returned)");
         let methodLabel = paymentMethod === 'visa' ? 'فيزا' :
                           paymentMethod === 'instapay' ? 'انستا باي' : 'كاش';
         let barcodeVal = "INV" + id;
 
         let subtotal = 0;
-        let itemDiscountTotal = 0;
         let itemsHtml = "";
         itemsSpan.forEach(span => {
             let name  = span.getAttribute("data-name");
             let qty   = parseInt(span.getAttribute("data-qty"));
             let price = parseFloat(span.getAttribute("data-price"));
-            let disc  = parseFloat(span.getAttribute("data-discount")) || 0;
-            let itemQty = parseInt(span.getAttribute("data-item-qty")) || qty;
-            // نوزّع خصم السطر على الكمية المتبقية فقط (نفس منطق الباك إند بعد الاسترجاع الجزئي)
-            let discForRemaining = itemQty ? (disc / itemQty) * qty : 0;
-            let sub   = (price * qty - discForRemaining).toFixed(2);
             subtotal += price * qty;
-            itemDiscountTotal += discForRemaining;
             itemsHtml += `<tr>
                 <td style="padding:4px 2px;">${name}</td>
                 <td style="text-align:center; padding:4px 2px;">${qty}</td>
                 <td style="text-align:left; padding:4px 2px;">${sub}</td>
             </tr>`;
         });
-
-        let discountLines = "";
-        if (itemDiscountTotal > 0) {
-            discountLines += `<div style="display:flex; justify-content:space-between;">
-                <span>خصومات القطع:</span><span>-${itemDiscountTotal.toFixed(2)} ج.م</span></div>`;
-        }
-        if (discountPercent) {
-            let globalDiscountAmount = (subtotal - itemDiscountTotal) * discountPercent / 100;
-            discountLines += `<div style="display:flex; justify-content:space-between;">
-                <span>خصم الفاتورة (${discountPercent}%):</span><span>-${globalDiscountAmount.toFixed(2)} ج.م</span></div>`;
-        }
 
         printArea.innerHTML = `
             <div style="text-align:center; border-bottom:1px dashed #000; padding-bottom:8px; margin-bottom:8px;">
@@ -254,7 +198,6 @@ tr.returned-row { opacity: 0.45; background: rgba(231,76,60,0.02); }
                 </thead>
                 <tbody>${itemsHtml}</tbody>
             </table>
-            <div style="font-size:11px; margin-top:6px; line-height:1.8;">${discountLines}</div>
             <div style="border-top:1px dashed #000; margin-top:8px; padding-top:8px; font-size:14px; font-weight:900; display:flex; justify-content:space-between;">
                 <span>الإجمالي الكلي:</span><span>${totalText}</span>
             </div>
@@ -267,41 +210,11 @@ tr.returned-row { opacity: 0.45; background: rgba(231,76,60,0.02); }
             </div>
         `;
 
-        try {
-            // لو مكتبة الباركود فشلت (مثلاً مفيش إنترنت)، منسيبهاش توقف الطباعة نفسها
             JsBarcode("#invoiceBarcode", barcodeVal, {
                 format: "CODE128", width: 1.5, height: 40,
                 displayValue: false, background: "#ffffff", lineColor: "#000000"
             });
-        } catch (e) {
-            console.error("تعذر توليد الباركود:", e);
-        }
         window.print();
-    }
-
-    function returnItem(itemId, maxQty, productName) {
-        let promptText = "كام قطعة عايز ترجع من \"" + productName + "\"؟ (المتاح: " + maxQty + ")";
-        let input = prompt(promptText, maxQty);
-        if (input === null) return;
-        let qty = parseInt(input);
-        if (!qty || qty <= 0 || qty > maxQty) {
-            alert("كمية غير صحيحة، لازم تكون رقم بين 1 و " + maxQty);
-            return;
-        }
-        fetch("/invoices/return_item/" + itemId, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ quantity: qty })
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                location.reload();
-            } else {
-                alert("خطأ: " + (data.error || "حدث خطأ أثناء الاسترجاع"));
-            }
-        })
-        .catch(() => alert("حدث خطأ في الشبكة"));
     }
 </script>
 </body>
