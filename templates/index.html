@@ -42,14 +42,21 @@
         .empty-cart { text-align: center; color: #ffffff20; margin-top: 80px; }
         .empty-cart .icon { font-size: 50px; margin-bottom: 15px; }
         .empty-cart p { font-size: 14px; }
+        .cart-item { background: #13131f; border: 1px solid #ffffff08; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+        .cart-item .item-top-row { display: flex; align-items: center; gap: 12px; }
         .cart-item .item-info { flex: 1; }
         .cart-item .item-name { font-size: 14px; font-weight: 700; }
         .cart-item .item-detail { font-size: 11px; color: #ffffff40; margin-top: 3px; }
+        .cart-item .item-bottom-row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ffffff08; }
         .qty-control { display: flex; align-items: center; gap: 10px; background: #1c1c2e; border-radius: 10px; padding: 4px 8px; }
         .qty-btn { width: 24px; height: 24px; border: none; border-radius: 6px; background: #ffffff10; color: white; cursor: pointer; font-size: 14px; }
         .qty-btn:hover { background: #7c3aed; }
         .qty-num { font-size: 14px; font-weight: 700; min-width: 20px; text-align: center; }
         .item-price { font-size: 14px; font-weight: 700; color: #a78bfa; min-width: 65px; text-align: left; }
+        .item-discount-wrap { display: flex; align-items: center; gap: 4px; }
+        .item-discount-wrap label { font-size: 10px; color: #ffffff35; }
+        .item-discount-input { width: 52px; padding: 5px 6px; background: #1c1c2e; border: 1px solid #ffffff10; border-radius: 8px; color: #ff9f43; font-size: 12px; font-family: 'Cairo', sans-serif; text-align: center; outline: none; }
+        .item-discount-input:focus { border-color: #ff9f43; }
         .remove-btn { color: #ffffff20; cursor: pointer; font-size: 16px; }
         .remove-btn:hover { color: #e74c3c; }
         .cart-footer { padding: 20px 25px; border-top: 1px solid #ffffff08; flex-shrink: 0; overflow-y: auto; max-height: 55vh; }
@@ -148,6 +155,7 @@
                 </div>
             </div>
             <div class="discount-row">
+                <span class="discount-label">نسبة خصم الفاتورة كاملة (%)</span>
                 <input type="number" class="discount-input" id="discount" min="0" max="100" value="0" oninput="renderCart()">
             </div>
             <div class="total-row">
@@ -200,6 +208,7 @@ function addToCart(id, name, price, stock, size, color) {
         else { alert("المخزون غير كافي!"); return; }
     } else {
         if (stock <= 0) { alert("المخزون غير كافي!"); return; }
+        cart.push({ id: id, name: name, price: price, quantity: 1, stock: stock, size: size, color: color, discount: 0 });
     }
     renderCart();
 }
@@ -208,6 +217,24 @@ function changeQty(id, delta) {
     for (var i = 0; i < cart.length; i++) {
         if (cart[i].id === id) {
             cart[i].quantity += delta;
+            if (cart[i].quantity <= 0) { cart.splice(i, 1); break; }
+            // خصم القطعة لا يمكن يتجاوز إجمالي سعر السطر بعد تغيير الكمية
+            var lineMax = cart[i].price * cart[i].quantity;
+            if ((cart[i].discount || 0) > lineMax) cart[i].discount = lineMax;
+            break;
+        }
+    }
+    renderCart();
+}
+
+function setItemDiscount(id, value) {
+    var amount = parseFloat(value);
+    if (isNaN(amount) || amount < 0) amount = 0;
+    for (var i = 0; i < cart.length; i++) {
+        if (cart[i].id === id) {
+            var lineMax = cart[i].price * cart[i].quantity;
+            if (amount > lineMax) amount = lineMax;
+            cart[i].discount = amount;
             break;
         }
     }
@@ -242,10 +269,17 @@ function renderCart() {
         return;
     }
     var subtotal = 0;
+    var itemDiscountTotal = 0;
     var html = "";
     for (var j = 0; j < cart.length; j++) {
         var item = cart[j];
+        var lineRaw = item.price * item.quantity;
+        var lineDiscount = item.discount || 0;
+        var itemSub = lineRaw - lineDiscount;
+        subtotal += lineRaw;
+        itemDiscountTotal += lineDiscount;
         html += '<div class="cart-item">' +
+            '<div class="item-top-row">' +
             '<div class="item-info">' +
             '<div class="item-name">' + item.name + '</div>' +
             '<div class="item-detail">' + (item.size || '') + (item.color ? ' · ' + item.color : '') + '</div>' +
@@ -257,9 +291,19 @@ function renderCart() {
             '</div>' +
             '<div class="item-price">' + itemSub.toFixed(2) + ' ج</div>' +
             '<span class="remove-btn" onclick="removeItem(' + item.id + ')">&#x2715;</span>' +
+            '</div>' +
+            '<div class="item-bottom-row">' +
+            '<div class="item-discount-wrap">' +
+            '<label>خصم القطعة (ج)</label>' +
+            '<input class="item-discount-input" type="number" min="0" step="0.01" value="' + lineDiscount + '" onchange="setItemDiscount(' + item.id + ', this.value)">' +
+            '</div>' +
+            '</div>' +
             '</div>';
     }
     cartItemsEl.innerHTML = html;
+    var subtotalAfterItemDiscount = subtotal - itemDiscountTotal;
+    var globalDiscountAmount = subtotalAfterItemDiscount * discountPercent / 100;
+    var finalTotal = Math.max(0, subtotalAfterItemDiscount - globalDiscountAmount);
     totalPriceEl.textContent = finalTotal.toFixed(2) + " جنيه";
 }
 
@@ -273,6 +317,14 @@ function filterProducts(query) {
 function buildReceipt(invoiceId) {
     var discountPercent = parseFloat(document.getElementById("discount").value) || 0;
     var subtotal = 0;
+    var itemDiscountTotal = 0;
+    for (var i = 0; i < cart.length; i++) {
+        subtotal += cart[i].price * cart[i].quantity;
+        itemDiscountTotal += cart[i].discount || 0;
+    }
+    var subtotalAfterItemDiscount = subtotal - itemDiscountTotal;
+    var discountAmount = subtotalAfterItemDiscount * discountPercent / 100;
+    var finalTotal = Math.max(0, subtotalAfterItemDiscount - discountAmount);
     var now = new Date();
     var dateStr = now.toLocaleDateString('ar-EG') + " " + now.toLocaleTimeString('ar-EG', {hour:'2-digit', minute:'2-digit'});
     var methodLabel = selectedPaymentMethod === 'cash' ? 'كاش' : selectedPaymentMethod === 'visa' ? 'فيزا' : 'انستا باي';
@@ -282,13 +334,21 @@ function buildReceipt(invoiceId) {
     for (var j = 0; j < cart.length; j++) {
         var it = cart[j];
         var sz = it.size ? " (" + it.size + ")" : "";
+        var itDisc = it.discount ? " <span style='color:#c00;'>(خصم " + it.discount.toFixed(2) + " ج)</span>" : "";
         itemsHtml += "<tr>" +
+            "<td style='padding:5px 3px;font-size:13px;font-weight:bold;color:#000;'>" + it.name + sz + itDisc + "</td>" +
             "<td style='text-align:center;padding:5px 3px;font-size:13px;font-weight:bold;color:#000;'>" + it.quantity + "</td>" +
+            "<td style='text-align:left;padding:5px 3px;font-size:13px;font-weight:bold;color:#000;'>" + ((it.price * it.quantity) - (it.discount || 0)).toFixed(2) + "</td>" +
             "</tr>";
     }
     var discountLine = "";
     if (discountAmount > 0) {
         discountLine = "<div style='display:flex;justify-content:space-between;color:#c00;font-weight:bold;'>" +
+            "<span>خصم الفاتورة (" + discountPercent + "%):</span><span>- " + discountAmount.toFixed(2) + " ج</span></div>";
+    }
+    if (itemDiscountTotal > 0) {
+        discountLine = "<div style='display:flex;justify-content:space-between;color:#c00;font-weight:bold;'>" +
+            "<span>خصومات القطع:</span><span>- " + itemDiscountTotal.toFixed(2) + " ج</span></div>" + discountLine;
     }
     var html = "<div style='text-align:center;border-bottom:2px dashed #000;padding-bottom:10px;margin-bottom:10px;'>" +
         "<div style='font-size:22px;font-weight:900;color:#000;'>محل الملابس</div>" +
@@ -313,11 +373,17 @@ function buildReceipt(invoiceId) {
         "<div style='text-align:center;margin-top:12px;font-size:12px;color:#555;font-weight:bold;border-top:1px dashed #000;padding-top:8px;'>شكرا لتعاملكم معنا</div>";
     var area = document.getElementById('receiptArea');
     area.innerHTML = html;
+    try {
+        // لو مفيش إنترنت أو مكتبة الباركود ما اتحمّلتش، منسيبش ده يوقف طباعة الفاتورة كلها
         JsBarcode("#receiptBarcode", barcodeVal, {format:"CODE128", width:1.5, height:40, displayValue:false, background:"#ffffff", lineColor:"#000000"});
+    } catch (e) {
+        console.error("تعذر توليد الباركود:", e);
+    }
     var result = area.innerHTML;
     return result;
 }
 
+function openPrintWindow(content, onFinished) {
     var iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
     iframe.style.left = '-9999px';
@@ -335,33 +401,81 @@ function buildReceipt(invoiceId) {
         'table { width: 100%; border-collapse: collapse; }' +
         '</style></head><body>' + content + '</body></html>');
     doc.close();
+
+    var finished = false;
+    function cleanup() {
+        // مهم: نتأكد إننا منعملش cleanup مرتين (مرة من afterprint ومرة من الـ timeout الاحتياطي)
+        if (finished) return;
+        finished = true;
+        if (iframe.parentNode) document.body.removeChild(iframe);
+        if (typeof onFinished === "function") onFinished();
+    }
+
+    // بعض المتصفحات (خصوصاً كروم) بتطلق afterprint فعلياً لما نافذة الطباعة تتقفل
+    try { iframe.contentWindow.onafterprint = cleanup; } catch (e) {}
+
     setTimeout(function() {
+        try {
             iframe.contentWindow.focus();
             iframe.contentWindow.print();
+        } catch (e) {
+            console.error("خطأ أثناء محاولة الطباعة:", e);
+        }
+        // خط دفاع احتياطي: لو afterprint متدعمش في المتصفح (زي بعض متصفحات الموبايل)،
+        // منعملش cleanup فوراً عشان نضمن إن نافذة الطباعة اتفتحت واستقرت الأول
+        setTimeout(cleanup, 1500);
+    }, 350);
 }
 
 function checkout() {
     if (cart.length === 0) { alert("الفاتورة فاضية!"); return; }
+    var checkoutBtn = document.querySelector(".btn-checkout");
+    if (checkoutBtn && checkoutBtn.disabled) return; // منع ضغط متكرر أثناء إرسال الفاتورة
+    if (checkoutBtn) checkoutBtn.disabled = true;
+
     var discountPercent = parseFloat(document.getElementById("discount").value) || 0;
     fetch("/invoice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: cart, discount_percent: discountPercent, payment_method: selectedPaymentMethod })
     })
     .then(function(res) { return res.json(); })
     .then(function(data) {
         if (data.success) {
+            // الفاتورة اتسجلت في السيرفر بنجاح خلاص. أي مشكلة بعد كده (زي فشل توليد الباركود)
+            // ما ينفعش توقف العملية أو تسيب الكاشير عالق - فبنغلف خطوة الطباعة بحماية.
+            try {
                 var content = buildReceipt(data.invoice_id || null);
                 clearCart();
+                openPrintWindow(content, function() {
                     location.reload();
+                });
+            } catch (e) {
+                console.error("حصل خطأ أثناء تجهيز إيصال الطباعة:", e);
+                alert("تم حفظ الفاتورة بنجاح، لكن حصلت مشكلة أثناء الطباعة. راجع الفاتورة من صفحة الفواتير.");
+                clearCart();
+                location.reload();
+            }
         } else {
+            if (checkoutBtn) checkoutBtn.disabled = false;
             alert("خطأ: " + data.error);
         }
+    })
+    .catch(function() {
+        if (checkoutBtn) checkoutBtn.disabled = false;
+        alert("حدث خطأ في الشبكة");
+    });
 }
 
 function printInvoice() {
     if (cart.length === 0) { alert("الفاتورة فاضية!"); return; }
+    try {
         var content = buildReceipt(null);
         openPrintWindow(content);
+    } catch (e) {
+        console.error("حصل خطأ أثناء تجهيز إيصال الطباعة:", e);
+        alert("تعذر تجهيز الفاتورة للطباعة، حاول تاني.");
+    }
 }
 
 document.getElementById("barcodeScannerInput").addEventListener("keypress", function(event) {
